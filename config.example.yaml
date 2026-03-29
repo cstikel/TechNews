@@ -1,0 +1,36 @@
+# Safe to commit. Copy to config.yaml (gitignored), then add secrets either in
+# config.local.yaml (gitignored, merged on top) or via .env for OPENAI_API_KEY.
+
+openai:
+  api_key: null # or set OPENAI_API_KEY in .env
+  model: gpt-4o-mini
+
+api_keys:
+  reddit:
+    client_id: YOUR_REDDIT_CLIENT_ID
+    client_secret: YOUR_REDDIT_CLIENT_SECRET
+    # Reddit expects a descriptive string, e.g. script:myapp:1.0 (by /u/yourusername)
+    user_agent: "script:daily-update:1.0 (by /u/yourusername)"
+
+sources:
+  - type: reddit
+    enabled: true
+    subreddit: Futurology
+    limit: 15
+    time_filter: day # hour, day, week, month, year, all
+
+  - type: reddit
+    enabled: true
+    subreddit: technology
+    limit: 15
+    time_filter: day
+
+  - type: reddit
+    enabled: true
+    subreddit: EmergingTechnology
+    limit: 15
+    time_filter: day
+
+output:
+  print: true
+  digest_file: null # e.g. digest.txt — written next to config when set
