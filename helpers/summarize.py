@@ -34,9 +34,23 @@ def summarize_items(
         lines.append(block)
 
     user_content = (
-        "Summarize the following items into a concise daily digest. "
-        "Group by theme if helpful. Use bullet points. "
-        "Keep URLs mentioned where relevant.\n\n"
+        "Analyze the following items for emerging technology opportunities. "
+        "Prioritize items that may represent investable opportunities or should be tracked closely.\n\n"
+        "Return your response in this exact section order:\n"
+        "1) Top 3 Opportunities This Week\n"
+        "2) Watch But Not Invest Yet\n"
+        "3) Noise / Hype To Ignore\n\n"
+        "For each selected item include:\n"
+        "- Opportunity score (1-10)\n"
+        "- Confidence (low/medium/high)\n"
+        "- Time horizon (near/medium/long)\n"
+        "- Why it matters (2-3 bullets)\n"
+        "- Key risks\n"
+        "- What to track next (specific metrics/signals)\n"
+        "- URL\n\n"
+        "Also include one short 'Disconfirming Evidence' bullet for each Top 3 item "
+        "(what would make the thesis wrong).\n\n"
+        "If an item lacks credible details, place it under 'Noise / Hype To Ignore'.\n\n"
         + "\n\n".join(lines)
     )
 
@@ -46,7 +60,11 @@ def summarize_items(
         messages=[
             {
                 "role": "system",
-                "content": "You write clear, scannable daily digests for a busy reader.",
+                "content": (
+                    "You are a disciplined emerging-technology analyst. "
+                    "Be concise, skeptical, and decision-oriented. "
+                    "Do not provide financial advice; focus on research prioritization."
+                ),
             },
             {"role": "user", "content": user_content},
         ],
