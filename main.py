@@ -4,6 +4,7 @@ import argparse
 import importlib
 import sys
 from pathlib import Path
+from typing import Callable
 
 import yaml
 
@@ -46,12 +47,30 @@ def _merge_source_config(config: dict, entry: dict) -> dict:
     return base
 
 
-def _run_sources(config: dict) -> list:
+def _print_progress(step: int, total: int, label: str) -> None:
+    """Render a single-line ASCII progress bar."""
+    width = 30
+    safe_total = max(total, 1)
+    safe_step = min(max(step, 0), safe_total)
+    ratio = safe_step / safe_total
+    filled = int(width * ratio)
+    bar = "#" * filled + "-" * (width - filled)
+    percent = int(ratio * 100)
+    line = f"\r[{bar}] {percent:3d}% | {label}"
+    print(line, end="", flush=True)
+    if safe_step >= safe_total:
+        print()
+
+
+def _run_sources(config: dict, status_cb: Callable[[str], None] | None = None) -> list:
     all_items: list = []
     for entry in config.get("sources", []):
         if not entry.get("enabled", True):
             continue
         source_type = entry["type"]
+        source_name = entry.get("subreddit", source_type)
+        if status_cb:
+            status_cb(f"Fetching {source_type}:{source_name}")
         module = importlib.import_module(f"sources.{source_type}")
         fetch = getattr(module, "fetch")
         merged = _merge_source_config(config, entry)
@@ -72,40 +91,65 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    total_steps = 5
+    current_step = 0
+    progress_started = False
+
+    def stage(label: str, step: int | None = None) -> None:
+        nonlocal current_step, progress_started
+        if step is not None:
+            current_step = step
+        _print_progress(current_step, total_steps, label)
+        progress_started = True
+
     config_path = args.config
-    if not config_path.is_file():
-        print(f"Config not found: {config_path}", file=sys.stderr)
-        return 1
-
     try:
-        from dotenv import load_dotenv
+        # 1) Parse / validate config path
+        if not config_path.is_file():
+            print(f"Config not found: {config_path}", file=sys.stderr)
+            return 1
+        stage(f"Validated config path: {config_path.name}", 1)
 
-        load_dotenv(config_path.parent / ".env")
-    except ImportError:
-        pass
+        # 2) Load env + config
+        try:
+            from dotenv import load_dotenv
 
-    config = _load_config(config_path)
+            load_dotenv(config_path.parent / ".env")
+        except ImportError:
+            pass
+        config = _load_config(config_path)
+        stage("Loaded environment and configuration", 2)
 
-    items = _run_sources(config)
+        # 3) Fetch sources (with per-source sub-status)
+        stage("Fetching sources", 3)
+        items = _run_sources(config, status_cb=lambda msg: stage(msg, 3))
+        stage(f"Fetched {len(items)} item(s)", 3)
 
-    openai_cfg = config.get("openai", {})
-    model = openai_cfg.get("model", "gpt-4o-mini")
-    api_key = openai_cfg.get("api_key")
+        # 4) Summarize
+        stage("Summarizing with OpenAI", 4)
+        openai_cfg = config.get("openai", {})
+        model = openai_cfg.get("model", "gpt-4o-mini")
+        api_key = openai_cfg.get("api_key")
+        digest = summarize_items(items, api_key=api_key, model=model)
 
-    digest = summarize_items(items, api_key=api_key, model=model)
+        # 5) Output
+        stage("Writing output", 5)
+        out_cfg = config.get("output", {})
+        if out_cfg.get("print", True):
+            print(digest)
 
-    out_cfg = config.get("output", {})
-    if out_cfg.get("print", True):
-        print(digest)
-
-    digest_path = out_cfg.get("digest_file")
-    if digest_path:
-        path = Path(digest_path)
-        if not path.is_absolute():
-            path = config_path.parent / path
-        path.write_text(digest + "\n", encoding="utf-8")
-
-    return 0
+        digest_path = out_cfg.get("digest_file")
+        if digest_path:
+            path = Path(digest_path)
+            if not path.is_absolute():
+                path = config_path.parent / path
+            path.write_text(digest + "\n", encoding="utf-8")
+        return 0
+    except Exception as exc:
+        if progress_started:
+            sys.stderr.write("\n")
+        print(f"Run failed: {exc}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
