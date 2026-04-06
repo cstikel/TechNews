@@ -1,5 +1,5 @@
-# Safe to commit. Copy to config.yaml (gitignored), then add secrets either in
-# config.local.yaml (gitignored, merged on top) or via .env for OPENAI_API_KEY.
+# Safe to commit. Copy to config.yaml (gitignored) and fill in secrets there,
+# or use .env for OPENAI_API_KEY and GMAIL_APP_PASSWORD / EMAIL_PASSWORD.
 
 openai:
   api_key: null # or set OPENAI_API_KEY in .env
@@ -34,3 +34,15 @@ sources:
 output:
   print: true
   digest_file: null # e.g. digest.txt — written next to config when set
+
+# Gmail: use an App Password (Google Account → Security) if 2FA is on.
+email:
+  enabled: false
+  subject: "Daily digest"
+  recipients:
+    - recipient@example.com
+  sender: your.sender@gmail.com
+  password: null # or set GMAIL_APP_PASSWORD / EMAIL_PASSWORD in .env
+  smtp:
+    server: smtp.gmail.com
+    port: 587

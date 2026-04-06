@@ -8,30 +8,14 @@ from typing import Callable
 
 import yaml
 
+from helpers.email import send_digest
 from helpers.summarize import summarize_items
-
-
-def _deep_merge(base: dict, override: dict) -> dict:
-    out = dict(base)
-    for key, value in override.items():
-        if key in out and isinstance(out[key], dict) and isinstance(value, dict):
-            out[key] = _deep_merge(out[key], value)
-        else:
-            out[key] = value
-    return out
 
 
 def _load_config(path: Path) -> dict:
     with path.open(encoding="utf-8") as f:
         data = yaml.safe_load(f)
-    cfg = data if isinstance(data, dict) else {}
-    local_path = path.parent / "config.local.yaml"
-    if local_path.is_file():
-        with local_path.open(encoding="utf-8") as f:
-            local = yaml.safe_load(f)
-        if isinstance(local, dict):
-            cfg = _deep_merge(cfg, local)
-    return cfg
+    return data if isinstance(data, dict) else {}
 
 
 def _merge_source_config(config: dict, entry: dict) -> dict:
@@ -91,7 +75,7 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    total_steps = 5
+    total_steps = 6
     current_step = 0
     progress_started = False
 
@@ -144,6 +128,12 @@ def main() -> int:
             if not path.is_absolute():
                 path = config_path.parent / path
             path.write_text(digest + "\n", encoding="utf-8")
+
+        stage("Sending email", 6)
+        email_cfg = config.get("email")
+        email_subject = (email_cfg or {}).get("subject") or "Daily digest"
+        send_digest(email_subject, digest, email_cfg)
+
         return 0
     except Exception as exc:
         if progress_started:

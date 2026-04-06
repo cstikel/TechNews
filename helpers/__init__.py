@@ -1,1 +1,1 @@
-"""Shared helpers: models and summarization."""
+"""Shared helpers: models, summarization, and email."""
